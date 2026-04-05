@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HW III — Office Supply Sales Dashboard</title>
+  <meta name="description" content="Interactive Vega-Lite dashboard for office supply sales data analysis with cross-linked multiview visualizations."/>
+  <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0b1324;
+      --surface: #111c33;
+      --surface-2: #172640;
+      --surface-3: #1c2f4f;
+      --border: #2a4065;
+      --border-soft: #304b75;
+      --text: #e7efff;
+      --muted: #9cb0d3;
+      --accent: #60a5fa;
+      --accent-2: #22d3ee;
+      --accent-3: #34d399;
+      --danger: #fb7185;
+      --shadow: 0 8px 28px rgba(4, 10, 24, 0.34);
+      --shadow-soft: 0 6px 20px rgba(5, 12, 28, 0.26);
+      --header-font: "Manrope", "Inter", sans-serif;
+      --body-font: "Inter", sans-serif;
+      --mono-font: "JetBrains Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--body-font);
+      background:
+        radial-gradient(1200px 640px at 8% -18%, rgba(96, 165, 250, 0.16), transparent 62%),
+        radial-gradient(1100px 700px at 92% -24%, rgba(34, 211, 238, 0.12), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 72px;
+      line-height: 1.45;
+    }
+
+    header {
+      margin: 22px 34px 0;
+      padding: 26px 30px 22px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(140deg, rgba(25, 44, 76, 0.92), rgba(15, 28, 51, 0.94));
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    header::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(110deg, rgba(96, 165, 250, 0.11), transparent 38%, rgba(34, 211, 238, 0.09));
+    }
+
+    .badge {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(96, 165, 250, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.38);
+      color: #d8e7ff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      z-index: 1;
+    }
+
+    header h1 {
+      position: relative;
+      font-family: var(--header-font);
+      font-size: clamp(1.55rem, 2.4vw, 2.15rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      z-index: 1;
+    }
+
+    header p {
+      position: relative;
+      color: #b4c6e4;
+      font-size: 0.92rem;
+      margin-top: 6px;
+      z-index: 1;
+    }
+
+    .kpi-row {
+      margin: 14px 34px 0;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 15px;
+      background: linear-gradient(170deg, rgba(23, 40, 67, 0.94), rgba(16, 29, 50, 0.94));
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(96, 165, 250, 0.65), rgba(34, 211, 238, 0.5));
+      opacity: 0.72;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px) scale(1.012);
+      border-color: var(--border-soft);
+      box-shadow: 0 12px 30px rgba(6, 14, 31, 0.45);
+      background: linear-gradient(170deg, rgba(27, 45, 75, 0.95), rgba(18, 32, 55, 0.95));
+    }
+
+    .kpi-label-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .kpi-icon {
+      width: 20px;
+      height: 20px;
+      display: inline-grid;
+      place-items: center;
+      border-radius: 6px;
+      background: rgba(96, 165, 250, 0.17);
+      border: 1px solid rgba(96, 165, 250, 0.34);
+      color: #cbe0ff;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono-font);
+      flex-shrink: 0;
+    }
+
+    .kpi-card .label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #9eb1d2;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .kpi-card .value {
+      font-family: var(--header-font);
+      font-size: clamp(1.26rem, 2vw, 1.62rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      text-align: left;
+      background: linear-gradient(90deg, #dbeaff 0%, #8ac5ff 45%, #64dff3 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 18px rgba(96, 165, 250, 0.22);
+      transition: filter 0.2s ease, transform 0.2s ease;
+      transform-origin: left center;
+    }
+
+    .kpi-card .sub {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.01em;
+    }
+
+    .kpi-card.active {
+      border-color: rgba(52, 211, 153, 0.42);
+      box-shadow: 0 10px 30px rgba(11, 37, 31, 0.38);
+    }
+
+    .kpi-card.active .value {
+      background: linear-gradient(90deg, #e6fff6 0%, #7df5cb 44%, #35d5ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 20px rgba(46, 247, 187, 0.22);
+    }
+
+    .kpi-card.flash .value {
+      filter: brightness(1.22);
+      transform: scale(1.03);
+    }
+
+    .filter-bar {
+      margin: 12px 34px 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      background: linear-gradient(160deg, rgba(20, 36, 61, 0.95), rgba(15, 28, 48, 0.95));
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 154px;
+    }
+
+    .filter-bar label {
+      font-size: 11px;
+      color: #a9bbd9;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .filter-bar select {
+      min-height: 40px;
+      background: var(--surface-3);
+      border: 1px solid var(--border-soft);
+      color: var(--text);
+      font-family: var(--body-font);
+      font-size: 13px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .filter-bar select:hover,
+    .filter-bar select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.18);
+      background: #21355a;
+    }
+
+    .filter-sep {
+      width: 1px;
+      height: 40px;
+      background: linear-gradient(180deg, transparent, var(--border-soft), transparent);
+      margin: 0 2px;
+    }
+
+    .item-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 250px;
+      flex: 1;
+    }
+
+    .item-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .item-btn {
+      min-height: 36px;
+      background: #1a2c4b;
+      border: 1px solid var(--border-soft);
+      color: #c6d7f4;
+      font-family: var(--body-font);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+      letter-spacing: 0.02em;
+    }
+
+    .item-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent);
+      background: #223a61;
+      color: #e8f2ff;
+      box-shadow: 0 8px 18px rgba(12, 28, 56, 0.42);
+    }
+
+    .item-btn.active {
+      color: #031327;
+      background: linear-gradient(90deg, #79b6ff, #73dcf7);
+      border-color: rgba(154, 213, 255, 0.94);
+      box-shadow: 0 8px 20px rgba(34, 211, 238, 0.34);
+    }
+
+    .filter-active {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      min-height: 40px;
+    }
+
+    #active-filter-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      min-height: 30px;
+      transition: filter 0.2s ease;
+    }
+
+    #active-filter-text.flash {
+      filter: brightness(1.15);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.42);
+      color: #b3f4ff;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      animation: badgePop 0.3s ease;
+    }
+
+    .reset-btn {
+      min-height: 40px;
+      background: linear-gradient(160deg, #ff7f92, #fb7185);
+      border: 1px solid #ffa5b2;
+      color: #2d0711;
+      font-family: var(--body-font);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .reset-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.07);
+      box-shadow: 0 10px 24px rgba(251, 113, 133, 0.3);
+    }
+
+    .page {
+      padding: 24px 34px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .section {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(170deg, rgba(18, 32, 55, 0.96), rgba(13, 25, 45, 0.96));
+      box-shadow: var(--shadow-soft);
+      padding: 20px;
+      overflow: hidden;
+    }
+
+    .section::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(96, 165, 250, 0.42), rgba(34, 211, 238, 0.28), transparent 80%);
+    }
+
+    .section + .section {
+      margin-top: 4px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      margin-bottom: 14px;
+      padding-bottom: 13px;
+      border-bottom: 1px solid rgba(53, 77, 115, 0.62);
+    }
+
+    .section-num {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: rgba(96, 165, 250, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.36);
+      color: #c8ddff;
+      font-size: 10px;
+      font-family: var(--mono-font);
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    .section-title {
+      font-family: var(--header-font);
+      font-size: clamp(1.03rem, 1.8vw, 1.26rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #edf3ff;
+    }
+
+    .section-desc {
+      margin-left: auto;
+      color: #9aafcf;
+      font-size: 0.84rem;
+      font-weight: 500;
+    }
+
+    .chart-row {
+      display: grid;
+      gap: 14px;
+    }
+
+    .chart-row.cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .chart-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: linear-gradient(175deg, rgba(26, 42, 70, 0.92), rgba(18, 31, 53, 0.92));
+      padding: 15px 15px 13px;
+      min-height: 285px;
+      overflow: auto;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .chart-box:hover {
+      transform: translateY(-1px);
+      border-color: #3d5f92;
+      box-shadow: 0 12px 28px rgba(5, 13, 30, 0.4);
+    }
+
+    .chart-box h3 {
+      font-family: var(--header-font);
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #d8e5fb;
+      margin-bottom: 5px;
+    }
+
+    .chart-box .chart-hint {
+      font-size: 0.77rem;
+      color: #90a5c8;
+      margin-bottom: 12px;
+      line-height: 1.35;
+    }
+
+    .donut-box {
+      max-width: none;
+    }
+
+    [id^="chart-"] {
+      position: relative;
+      min-height: 120px;
+      opacity: 0.92;
+      transform: translateY(2px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    [id^="chart-"].viz-ready {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .multiview-section {
+      margin: 36px 34px 0;
+      border: 1px solid var(--border-soft);
+      border-top: 3px solid var(--accent-2);
+      border-radius: 16px;
+      background: linear-gradient(165deg, rgba(19, 35, 60, 0.96), rgba(12, 24, 43, 0.96));
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .mv-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .mv-header h2 {
+      font-family: var(--header-font);
+      font-size: clamp(1.15rem, 2.1vw, 1.55rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .mv-badge {
+      background: rgba(34, 211, 238, 0.18);
+      border: 1px solid rgba(34, 211, 238, 0.46);
+      color: #b5f4ff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .mv-desc {
+      color: #9cb1d3;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .mv-desc code {
+      color: #8cdfff;
+      font-family: var(--mono-font);
+      font-size: 0.83rem;
+    }
+
+    .mv-legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding: 11px 12px;
+      background: rgba(25, 44, 73, 0.72);
+      border-radius: 10px;
+      border: 1px solid rgba(60, 91, 136, 0.72);
+    }
+
+    .mv-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #c6d6f1;
+      font-weight: 500;
+    }
+
+    .mv-legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 2px rgba(11, 19, 36, 0.45);
+    }
+
+    .mv-interaction {
+      color: #8bc5ff;
+      font-size: 11px;
+      font-family: var(--mono-font);
+      letter-spacing: 0.03em;
+      margin-bottom: 4px;
+    }
+
+    .mv-container {
+      margin-top: 14px;
+      border: 1px solid rgba(60, 91, 136, 0.8);
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(13, 24, 43, 0.88), rgba(10, 18, 34, 0.9));
+      padding: 14px;
+      overflow: auto;
+      min-height: 360px;
+    }
+
+    .vega-embed,
+    .vega-embed > div {
+      max-width: 100%;
+    }
+
+    .vega-embed details,
+    .vega-embed .vega-actions {
+      display: none !important;
+    }
+
+    .vega-tooltip {
+      background: #172640 !important;
+      border: 1px solid #38598a !important;
+      color: #e9f1ff !important;
+      font-family: var(--mono-font) !important;
+      font-size: 11px !important;
+      border-radius: 8px !important;
+      padding: 8px 11px !important;
+      box-shadow: 0 10px 24px rgba(3, 9, 20, 0.45) !important;
+    }
+
+    .vega-tooltip td.key { color: #9db3d8 !important; }
+    .vega-tooltip td.value { color: #99d7ff !important; }
+
+    @keyframes badgePop {
+      0% { transform: scale(0.96); opacity: 0.75; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @media (max-width: 1320px) {
+      .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .section-desc { width: 100%; margin-left: 0; }
+      .mv-interaction { line-height: 1.5; }
+    }
+
+    @media (max-width: 1024px) {
+      header,
+      .kpi-row,
+      .filter-bar,
+      .page,
+      .multiview-section {
+        margin-left: 20px;
+        margin-right: 20px;
+      }
+
+      .page { padding-left: 0; padding-right: 0; }
+      .chart-row.cols-2 { grid-template-columns: 1fr; }
+      .donut-box { max-width: none; }
+      .filter-active { margin-left: 0; width: 100%; justify-content: space-between; }
+    }
+
+    @media (max-width: 760px) {
+      header { padding: 20px 16px 18px; }
+      .kpi-row { margin-top: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .filter-bar { padding: 12px; gap: 10px; }
+      .control-group { min-width: calc(50% - 6px); }
+      .filter-sep { display: none; }
+      .item-wrap { min-width: 100%; }
+      .section { padding: 14px; }
+      .section-header { margin-bottom: 10px; padding-bottom: 10px; }
+      .section-title { font-size: 1rem; }
+      .chart-box { padding: 12px; min-height: 260px; }
+      .multiview-section { padding: 14px; margin-top: 24px; }
+      .mv-container { padding: 8px; }
+    }
+
+    @media (max-width: 520px) {
+      .kpi-row { grid-template-columns: 1fr; }
+      .control-group { min-width: 100%; }
+      .reset-btn { width: 100%; }
+      .filter-active { gap: 8px; }
+      .mv-legend { gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="badge">Assignment 3 · Vega-Lite v5</div>
+  <h1>Office Supply Sales Dashboard</h1>
+  <p id="hdr-meta">Loading HW_III.csv…</p>
+</header>
+
+<div class="kpi-row">
+  <div class="kpi-card">
+    <div class="kpi-label-row"><span class="kpi-icon">$</span><div class="label">Total Revenue</div></div>
+    <div class="value" id="kpi-rev">—</div>
+    <div class="sub">filtered orders</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label-row"><span class="kpi-icon">#</span><div class="label">Transactions</div></div>
+    <div class="value" id="kpi-txn">—</div>
+    <div class="sub">orders placed</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label-row"><span class="kpi-icon">U</span><div class="label">Units Sold</div></div>
+    <div class="value" id="kpi-units">—</div>
+    <div class="sub">items shipped</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label-row"><span class="kpi-icon">A</span><div class="label">Avg Order Value</div></div>
+    <div class="value" id="kpi-avg">—</div>
+    <div class="sub">per transaction</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label-row"><span class="kpi-icon">R</span><div class="label">Active Reps</div></div>
+    <div class="value" id="kpi-reps">—</div>
+    <div class="sub">unique sellers</div>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <div class="control-group">
+    <label for="f-region">Region</label>
+    <select id="f-region">
+      <option value="All">All Regions</option>
+      <option value="East">East</option>
+      <option value="Central">Central</option>
+      <option value="West">West</option>
+    </select>
+  </div>
+
+  <div class="control-group">
+    <label for="f-rep">Representative</label>
+    <select id="f-rep">
+      <option value="All">All Reps</option>
+    </select>
+  </div>
+
+  <div class="filter-sep"></div>
+
+  <div class="item-wrap">
+    <label>Product</label>
+    <div class="item-btns" id="item-btns"></div>
+  </div>
+
+  <div class="filter-active">
+    <span id="active-filter-text"></span>
+    <button class="reset-btn" onclick="resetFilters()" type="button">Reset All Filters</button>
+  </div>
+</div>
+
+<div class="page">
+
+  <div class="chart-row cols-2">
+    <div class="section" id="part2">
+      <div class="section-header">
+        <span class="section-num">Part 02</span>
+        <span class="section-title">Donut Chart — Revenue by Sales Representative</span>
+        <span class="section-desc">Click slice to filter all charts · Hover for tooltip</span>
+      </div>
+      <div class="chart-box donut-box">
+        <h3>Revenue by Representative</h3>
+        <div class="chart-hint">Click any slice to isolate that representative across all dashboard views.</div>
+        <div id="chart-donut"></div>
+      </div>
+    </div>
+
+    <div class="section" id="part3">
+      <div class="section-header">
+        <span class="section-num">Part 03</span>
+        <span class="section-title">Streamgraph — Revenue Over Time by Product</span>
+        <span class="section-desc">Hover legend for emphasis · responds to shared filters</span>
+      </div>
+      <div class="chart-box">
+        <h3>Revenue Streams Over Time</h3>
+        <div class="chart-hint">Legend-hover reveals product trends while preserving context across months.</div>
+        <div id="chart-stream"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="part4">
+    <div class="section-header">
+      <span class="section-num">Part 04</span>
+      <span class="section-title">Trellis Histogram — Units Distribution by Product</span>
+      <span class="section-desc">Dashed line = mean units · click item to filter globally</span>
+    </div>
+    <div class="chart-box">
+      <h3>Unit Distribution per Product</h3>
+      <div class="chart-hint">Each panel shows order-size frequency for one product with a mean indicator line.</div>
+      <div id="chart-hist"></div>
+    </div>
+  </div>
+
+  <div class="section" id="part5">
+    <div class="section-header">
+      <span class="section-num">Part 05</span>
+      <span class="section-title">Additional Visualizations — Five Charts</span>
+      <span class="section-desc">Coordinated interactions across heatmap, scatter, box, line, and bar</span>
+    </div>
+
+    <div class="chart-box" style="margin-bottom:14px;">
+      <h3>Part 05a — Heatmap: Revenue Intensity (Product × Month)</h3>
+      <div class="chart-hint">Click a cell to isolate product performance within a time slice.</div>
+      <div id="chart-heat"></div>
+    </div>
+
+    <div class="chart-row cols-2" style="margin-bottom:14px;">
+      <div class="chart-box">
+        <h3>Part 05b — Scatter: Units vs Revenue (Brush)</h3>
+        <div class="chart-hint">Drag an interval brush to focus points and examine local behavior.</div>
+        <div id="chart-scatter"></div>
+      </div>
+      <div class="chart-box">
+        <h3>Part 05c — Box Plot: Units by Product</h3>
+        <div class="chart-hint">Compare spread, median, and outliers per product category.</div>
+        <div id="chart-box"></div>
+      </div>
+    </div>
+
+    <div class="chart-row cols-2">
+      <div class="chart-box">
+        <h3>Part 05d — Line Chart: Monthly Revenue Trend</h3>
+        <div class="chart-hint">Track temporal movement with hover-enabled series emphasis.</div>
+        <div id="chart-line"></div>
+      </div>
+      <div class="chart-box">
+        <h3>Part 05e — Bar Chart: Revenue by Region</h3>
+        <div class="chart-hint">Click region bars to apply global region-level filtering.</div>
+        <div id="chart-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="part5-rep">
+    <div class="section-header">
+      <span class="section-num">Part 05f</span>
+      <span class="section-title">Rep Revenue — Click to Filter Orders</span>
+      <span class="section-desc" style="background:rgba(96,165,250,0.15);border:1px solid rgba(96,165,250,0.4);color:#d0e8ff;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.06em;">CLICK → DETAIL</span>
+    </div>
+    <div class="chart-box">
+      <h3>Rep Revenue — Click to Filter Orders</h3>
+      <div class="chart-hint">Click a bar to see their individual orders below · dblclick to reset</div>
+      <div id="chart-rep-detail"></div>
+    </div>
+  </div>
+
+  <!-- NEW: Pareto Chart + Rep Efficiency side by side -->
+  <div class="chart-row cols-2">
+    <div class="section" id="part6-pareto">
+      <div class="section-header">
+        <span class="section-num">Part 06a</span>
+        <span class="section-title">Pareto Chart — 80/20 Revenue Rule</span>
+        <span class="section-desc">Hover cumulative line · drag top-N slider</span>
+      </div>
+      <div class="chart-box">
+        <h3>Pareto: Revenue per Rep + Cumulative %</h3>
+        <div class="chart-hint">Hover bars for tooltip · Use slider to highlight top N reps by revenue share.</div>
+        <div style="margin-bottom:10px;display:flex;align-items:center;gap:12px;">
+          <label for="pareto-n" style="font-size:11px;color:#9aafcf;font-weight:600;white-space:nowrap;">Top N Reps:</label>
+          <input type="range" id="pareto-n" min="1" max="10" value="3" style="flex:1;accent-color:#60a5fa;" />
+          <span id="pareto-n-val" style="font-size:12px;color:#60a5fa;font-weight:700;min-width:20px;">3</span>
+        </div>
+        <div id="chart-pareto"></div>
+      </div>
+    </div>
+
+    <div class="section" id="part6-quadrant">
+      <div class="section-header">
+        <span class="section-num">Part 06b</span>
+        <span class="section-title">Rep Efficiency Matrix — Value vs. Volume</span>
+        <span class="section-desc">Drag to brush · see product breakdown below</span>
+      </div>
+      <div class="chart-box">
+        <h3>Quadrant: Avg Units/Order vs Avg Unit Cost</h3>
+        <div class="chart-hint">Drag a selection box around reps · the bar chart below updates to show what those reps sell.</div>
+        <div id="chart-quadrant"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW: Seasonality + Price Distribution side by side -->
+  <div class="chart-row cols-2">
+    <div class="section" id="part6-seasonal">
+      <div class="section-header">
+        <span class="section-num">Part 06c</span>
+        <span class="section-title">Product Seasonality by Region</span>
+        <span class="section-desc">Dropdown → region filter · stacked area facet</span>
+      </div>
+      <div class="chart-box">
+        <h3>Monthly Sales Volume — Faceted by Item</h3>
+        <div class="chart-hint">Select a region to see how seasonal peaks shift per product.</div>
+        <div style="margin-bottom:10px;display:flex;align-items:center;gap:10px;">
+          <label for="seasonal-region" style="font-size:11px;color:#9aafcf;font-weight:600;">Region:</label>
+          <select id="seasonal-region" style="background:#1c2f4f;border:1px solid #304b75;color:#e7efff;font-size:12px;padding:5px 10px;border-radius:8px;outline:none;">
+            <option value="All">All Regions</option>
+            <option value="East">East</option>
+            <option value="Central">Central</option>
+            <option value="West">West</option>
+          </select>
+        </div>
+        <div id="chart-seasonal"></div>
+      </div>
+    </div>
+
+    <div class="section" id="part6-price">
+      <div class="section-header">
+        <span class="section-num">Part 06d</span>
+        <span class="section-title">Price Point Distribution — Outlier Effect</span>
+        <span class="section-desc">Drag slider to filter max unit cost</span>
+      </div>
+      <div class="chart-box">
+        <h3>Jittered Strip: Unit Cost per Product</h3>
+        <div class="chart-hint">Each dot = one transaction. Slider filters out expensive outliers to reveal fine-grained pricing.</div>
+        <div style="margin-bottom:10px;display:flex;align-items:center;gap:12px;">
+          <label for="price-max" style="font-size:11px;color:#9aafcf;font-weight:600;white-space:nowrap;">Max Unit Cost:</label>
+          <input type="range" id="price-max" min="1" max="300" value="300" style="flex:1;accent-color:#f59e0b;" />
+          <span id="price-max-val" style="font-size:12px;color:#f59e0b;font-weight:700;min-width:50px;">$300</span>
+        </div>
+        <div id="chart-price"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="multiview-section" id="part-final">
+  <div class="mv-header">
+    <h2>Final — Complete Linked Multiview</h2>
+    <span class="mv-badge">JS Cross-Filter · Every Chart Talks to Every Other</span>
+  </div>
+
+  <p class="mv-desc">
+    Click or brush <strong>any</strong> chart — all others update instantly. Active filters:
+    <span id="mv-filter-pills" style="margin-left:6px;display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center;"></span>
+    <button id="mv-reset-btn" onclick="mvReset()" style="margin-left:8px;padding:3px 10px;border-radius:8px;background:#fb7185;border:none;color:#1a0008;font-size:11px;font-weight:700;cursor:pointer;">Reset</button>
+  </p>
+
+  <p class="mv-interaction">
+    click donut → filter rep · click region bar → filter region · click stream → filter item · drag scatter → brush · click rep bar → filter rep · dblclick any → clear that filter
+  </p>
+
+  <div class="mv-container" style="padding:0;">
+
+    <!-- Row 1: Donut + Region Bar -->
+    <div style="display:grid;grid-template-columns:280px 1fr;gap:10px;padding:12px 12px 0;">
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">① Revenue by Rep <span class="mv-hint">click slice</span></div>
+        <div id="mv-donut"></div>
+      </div>
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">② Revenue by Region <span class="mv-hint">click bar</span></div>
+        <div id="mv-region"></div>
+      </div>
+    </div>
+
+    <!-- Row 2: Streamgraph -->
+    <div style="padding:10px 12px 0;">
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">③ Revenue Streams <span class="mv-hint">click stream = filter item</span></div>
+        <div id="mv-stream"></div>
+      </div>
+    </div>
+
+    <!-- Row 3: Histograms -->
+    <div style="padding:10px 12px 0;">
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">④ Unit Distribution per Product <span class="mv-hint">filtered by all</span></div>
+        <div id="mv-hist" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+    </div>
+
+    <!-- Row 4: Heatmap + Scatter -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px 0;">
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">⑤ Revenue Heatmap <span class="mv-hint">click row = filter item</span></div>
+        <div id="mv-heat"></div>
+      </div>
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">⑥ Scatter: Units vs Revenue <span class="mv-hint">drag = brush</span></div>
+        <div id="mv-scatter"></div>
+      </div>
+    </div>
+
+    <!-- Row 5: Box + Line -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px 0;">
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">⑦ Box Plot: Units by Product <span class="mv-hint">filtered by all</span></div>
+        <div id="mv-box"></div>
+      </div>
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">⑧ Monthly Revenue Trend <span class="mv-hint">click line = filter item</span></div>
+        <div id="mv-line"></div>
+      </div>
+    </div>
+
+    <!-- Row 6: Rep Bar -->
+    <div style="padding:10px 12px 0;">
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">⑨ Rep Revenue Bar <span class="mv-hint">click = filter rep</span></div>
+        <div id="mv-repbar"></div>
+      </div>
+    </div>
+
+    <!-- Row 7: Pareto -->
+    <div style="padding:10px 12px 0;">
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">⑩ Pareto Chart — 80/20 Rule <span class="mv-hint">dims with rep filter</span></div>
+        <div id="mv-pareto"></div>
+      </div>
+    </div>
+
+    <!-- Row 8: Quadrant + Seasonality -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px 0;">
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">⑪ Efficiency Quadrant <span class="mv-hint">click dot = filter rep</span></div>
+        <div id="mv-quadrant"></div>
+      </div>
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">⑫ Seasonality: Monthly Units <span class="mv-hint">filtered by all</span></div>
+        <div id="mv-seasonal"></div>
+      </div>
+    </div>
+
+    <!-- Row 9: Price Strip -->
+    <div style="padding:10px 12px 12px;">
+      <div class="mv-chart-box">
+        <div class="mv-chart-title">⑬ Price Distribution Strip <span class="mv-hint">click dot = filter item</span></div>
+        <div id="mv-price"></div>
+      </div>
+    </div>
+
+  </div><!-- .mv-container -->
+</div>
+
+<style>
+.mv-chart-box {
+  background: linear-gradient(175deg,rgba(20,36,61,.94),rgba(14,27,48,.94));
+  border: 1px solid #2a4065;
+  border-radius: 10px;
+  padding: 12px 12px 10px;
+  overflow: hidden;
+  min-height: 60px;
+  box-sizing: border-box;
+}
+.mv-container > div {
+  box-sizing: border-box;
+}
+.mv-chart-title {
+  font-family: var(--header-font);
+  font-size: 12px;
+  font-weight: 700;
+  color: #c6d8f4;
+  margin-bottom: 8px;
+  letter-spacing: -0.01em;
+}
+.mv-hint {
+  font-size: 10px;
+  font-weight: 500;
+  color: #6a8fbf;
+  margin-left: 6px;
+  font-family: var(--mono-font);
+}
+</style>
+
+<script src="dashboard.js"></script>
+</body>
+</html>
